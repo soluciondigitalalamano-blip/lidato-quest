@@ -3298,7 +3298,7 @@ var NEEDS_BILLING=[];
    el día cero del arranque. El Excel dejó "Tarifa desde" en blanco; antes de
    esa fecha el MRR queda en null en lugar de inventar historia.
    =========================================================================== */
-var REAL_V=29;
+var REAL_V=30;
 var REAL_FEE_FROM="2026-10-01";
 var REAL_CLIENTS={
   incomelec:   {billing:"recurrente", fee:1500000, payDay:15, adoption:80},
@@ -3436,6 +3436,7 @@ function applyReal(p){
   if((p.realData||0)<27) realStep(p,27,applyReal27);
   if((p.realData||0)<28) realStep(p,28,applyReal28);
   if((p.realData||0)<29) realStep(p,29,applyReal29);
+  if((p.realData||0)<30) realStep(p,30,applyReal30);
   p.realData=REAL_V;
   return true;
 }
@@ -4469,6 +4470,39 @@ function applyReal29(p){
     });
   }
   if(window.console) console.info("[real v29]",log);
+}
+
+/* REAL v30 · sync Notion "Bitácora" (1-dic-2026, corrida de cierre 18:30 Bogotá)
+   - Shalom Consulting · 4 tareas del acta Gemini del 1-dic 4:00 p. m. con responsable Lidato
+     (Bitácora N.º 289-292, ID externo GEMINI-20261201-1600-02…05). Prioridad P2→Alta(1),
+     P3→Media(2); vence solo si la Bitácora trae fecha (289 y 290: vie 4-dic).
+   - No se aplica: N.º 288 (GEMINI-20261201-1600-01, responsable Giovanny Prada, del cliente).
+   - No se aplica (dato contradictorio): INF-18 Tesorería del 26, 27 y 30-nov (Hecho 19 de 19,
+     pero el detalle sigue diciendo "faltan los días hábiles del 25 al 30-nov").
+   Aditiva e idempotente: no duplica tareas (por id ni por título); no toca nada existente.
+   Corre una sola vez (p.realData < 30). */
+var R30_AT=Date.UTC(2026,11,1,23,15,39);
+var R30_TASKS=[
+  {x:"GEMINI-20261201-1600-02",title:"Instalar el capturador de pantalla en los computadores de la oficina",pri:1,due:"2026-12-04",notes:"Acta Gemini 1-dic (Shalom). Entregable. Visita presencial acordada el viernes 4-dic; Giovanny no estará ese día. [Notion Bitácora N.º 289]"},
+  {x:"GEMINI-20261201-1600-03",title:"Actualizar el portal de informes de gerencia cada viernes al cierre de jornada",pri:1,due:"2026-12-04",notes:"Acta Gemini 1-dic (Shalom). Seguimiento. Periodicidad semanal aprobada por Giovanny; primera actualización el viernes 4-dic. [Notion Bitácora N.º 290]"},
+  {x:"GEMINI-20261201-1600-04",title:"Presentar a Giovanny Prada los agentes de IA para tareas repetitivas",pri:2,due:"",notes:"Acta Gemini 1-dic (Shalom). Seguimiento. Reunión durante la semana del 7-dic; sin día ni hora concretos. [Notion Bitácora N.º 291]"},
+  {x:"GEMINI-20261201-1600-05",title:"Crear los informes de los demás clientes con la plantilla de Formatech",pri:2,due:"",notes:"Acta Gemini 1-dic (Shalom). Entregable. Plantilla validada inicialmente por Giovanny; personalizable con color y logo de cada cliente. Sin fecha límite. [Notion Bitácora N.º 292]"}
+];
+function applyReal30(p){
+  p.tasks=p.tasks||[]; var log=[];
+  var s=(p.clients||[]).filter(function(x){return x&&x.id==="shalom";})[0]||(p.clients||[]).filter(function(x){return x&&/shalom/i.test(x.name||"");})[0];
+  if(!s) return;
+  var seenT={}, seenId={};
+  p.tasks.forEach(function(t){ if(!t) return; seenT[String(t.title||"").toLowerCase()]=1; seenId[t.id]=1; });
+  R30_TASKS.forEach(function(T){
+    var id="t_gem_"+T.x;
+    if(seenId[id]||seenT[T.title.toLowerCase()]) return;
+    p.tasks.push({id:id,createdAt:Math.min(R30_AT,Date.now()),status:"todo",doneAt:null,hrs:0,
+      cid:s.id,pid:null,due:T.due,priority:T.pri,est:0,title:T.title,notes:T.notes,real:true});
+    seenId[id]=1; seenT[T.title.toLowerCase()]=1;
+    log.push(s.id+" · tarea · "+T.title);
+  });
+  if(window.console) console.info("[real v30]",log);
 }
 
 var DB=null, REV=0, saveTimer=null, storageErr=false;
