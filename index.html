@@ -3298,7 +3298,7 @@ var NEEDS_BILLING=[];
    el día cero del arranque. El Excel dejó "Tarifa desde" en blanco; antes de
    esa fecha el MRR queda en null en lugar de inventar historia.
    =========================================================================== */
-var REAL_V=30;
+var REAL_V=31;
 var REAL_FEE_FROM="2026-10-01";
 var REAL_CLIENTS={
   incomelec:   {billing:"recurrente", fee:1500000, payDay:15, adoption:80},
@@ -3437,6 +3437,7 @@ function applyReal(p){
   if((p.realData||0)<28) realStep(p,28,applyReal28);
   if((p.realData||0)<29) realStep(p,29,applyReal29);
   if((p.realData||0)<30) realStep(p,30,applyReal30);
+  if((p.realData||0)<31) realStep(p,31,applyReal31);
   p.realData=REAL_V;
   return true;
 }
@@ -4503,6 +4504,47 @@ function applyReal30(p){
     log.push(s.id+" · tarea · "+T.title);
   });
   if(window.console) console.info("[real v30]",log);
+}
+
+/* REAL v31 · sync Notion "Bitácora" (2-dic-2026, corrida de cierre 18:30 Bogotá)
+   - Sign Supply · 10 tareas de las actas Gemini del 2-dic (10:19 a. m. y 4:45 p. m.) con
+     responsable LIDATO (Bitácora N.º 303-311 y 314). Prioridad P2→Alta(1), P3→Media(2);
+     vence solo si la Bitácora trae fecha (303 y 314: mié 2-dic; 304 y 305: jue 3-dic mediodía).
+   - Sign Supply · tarea "Enviar a Sign Supply los documentos de proveedor y responder los
+     ajustes del contrato" (Bitácora N.º 301, correo de financiera adm del 2-dic 3:51 p. m.).
+   - No se aplica: N.º 312, 313, 315 (responsable financiera adm) y 316 (equipo comercial),
+     ni las filas OPS-ESC creadas por agentes.
+   Aditiva e idempotente: no duplica tareas (por id ni por título); no toca nada existente.
+   Corre una sola vez (p.realData < 31). */
+var R31_GEM_AT=Date.UTC(2026,11,2,23,16,27), R31_BIT_AT=Date.UTC(2026,11,2,22,39,11);
+var R31_TASKS=[
+  {x:"GEMINI-20261202-1645-01",title:"Enviar el modelo de contrato y la propuesta al doctor Alexander para revisión",pri:1,due:"2026-12-02",notes:"Acta Gemini 2-dic 4:45 p. m. (Sign Supply). Entregable. Don Jaime pidió revisar propuesta y modelo de contrato; Lidato dijo que lo enviaría esa tarde. Ambiguo quién remite a Alexander (financiera adm también se ofreció). [Notion Bitácora N.º 303]"},
+  {x:"GEMINI-20261202-1645-02",title:"Finalizar el informe de ventas por zonas y cruzar datos para identificar clientes Pareto",pri:1,due:"2026-12-03",notes:"Acta Gemini 2-dic 4:45 p. m. (Sign Supply). Entregable. Antes del mediodía del jueves 3-dic para que don Jaime y el equipo lo revisen; incluir qué clientes Pareto no se han contactado, en orden. [Notion Bitácora N.º 304]"},
+  {x:"GEMINI-20261202-1645-03",title:"Finalizar el informe de estacionalidad y enviarlo antes del mediodía",pri:1,due:"2026-12-03",notes:"Acta Gemini 2-dic 4:45 p. m. (Sign Supply). Entregable. Estacionalidad comparativa por zonas, tintas y materiales; antes del mediodía del jueves 3-dic. [Notion Bitácora N.º 305]"},
+  {x:"GEMINI-20261202-1645-04",title:"Enviar el informe de cartera por zona y cargarlo al cuadro de cada responsable",pri:1,due:"",notes:"Acta Gemini 2-dic 4:45 p. m. (Sign Supply). Entregable. La cliente lo esperaba para reenviarlo a cada responsable de zona; sin hora concreta en el acta. [Notion Bitácora N.º 306]"},
+  {x:"GEMINI-20261202-1645-05",title:"Programar el envío automático del Excel del CRM cada jueves",pri:2,due:"",notes:"Acta Gemini 2-dic 4:45 p. m. (Sign Supply). Entregable. El equipo recibe el Excel del CRM (Notion) por correo todos los jueves; fecha del primer envío no definida. [Notion Bitácora N.º 307]"},
+  {x:"GEMINI-20261202-1645-06",title:"Incluir presupuesto, ejecución y variación en los reportes periódicos",pri:2,due:"",notes:"Acta Gemini 2-dic 4:45 p. m. (Sign Supply). Decisión: indicadores mensuales que lleguen al equipo antes de la reunión del viernes. Responsable inferido del acta. [Notion Bitácora N.º 308]"},
+  {x:"GEMINI-20261202-1645-07",title:"Incluir gráficas mensuales por tintas y materiales en el informe de ventas",pri:2,due:"",notes:"Acta Gemini 2-dic 4:45 p. m. (Sign Supply). Entregable pedido por financiera adm y aceptado por Lidato. [Notion Bitácora N.º 309]"},
+  {x:"GEMINI-20261202-1645-08",title:"Incorporar los informes de Global al informe de cartera",pri:2,due:"",notes:"Acta Gemini 2-dic 4:45 p. m. (Sign Supply). Seguimiento. Financiera adm envió los reportes de Global por correo y WhatsApp; compromiso implícito, sin fecha. [Notion Bitácora N.º 310]"},
+  {x:"GEMINI-20261202-1645-09",title:"Agregar nombre y número de contacto del cliente en el portal de ventas",pri:2,due:"",notes:"Acta Gemini 2-dic 4:45 p. m. (Sign Supply). Entregable. El informe \"a quién le vendo\" no muestra el contacto; solo nombre y número. [Notion Bitácora N.º 311]"},
+  {x:"GEMINI-20261202-1019-01",title:"Configurar la máquina Funer en el CRM durante el día",pri:1,due:"2026-12-02",notes:"Acta Gemini 2-dic 10:19 a. m. (Sign Supply). Entregable. La máquina Funer se habilita aparte para los vendedores; alcance exacto por confirmar. [Notion Bitácora N.º 314]"},
+  {x:"bit301",title:"Enviar a Sign Supply los documentos de proveedor y responder los ajustes del contrato",pri:1,due:"",notes:"Administrativo. Correo de Nayibe (financiera Sign Supply) 2-dic 3:51 p. m.: 10 ajustes a la propuesta antes de pedir el contrato a jurídica, y documentos de proveedor (RUT, cédula, matrícula mercantil si existe, certificación bancaria, PILA del mes). Frena el contrato y el pago. [Notion Bitácora N.º 301]"}
+];
+function applyReal31(p){
+  p.tasks=p.tasks||[]; var log=[];
+  var s=(p.clients||[]).filter(function(x){return x&&x.id==="sign_supply";})[0]||(p.clients||[]).filter(function(x){return x&&/sign/i.test(x.name||"");})[0];
+  if(!s) return;
+  var seenT={}, seenId={};
+  p.tasks.forEach(function(t){ if(!t) return; seenT[String(t.title||"").toLowerCase()]=1; seenId[t.id]=1; });
+  R31_TASKS.forEach(function(T){
+    var gem=T.x.indexOf("GEMINI")===0, id=gem?"t_gem_"+T.x:"t_"+T.x;
+    if(seenId[id]||seenT[T.title.toLowerCase()]) return;
+    p.tasks.push({id:id,createdAt:Math.min(gem?R31_GEM_AT:R31_BIT_AT,Date.now()),status:"todo",doneAt:null,hrs:0,
+      cid:s.id,pid:null,due:T.due,priority:T.pri,est:0,title:T.title,notes:T.notes,real:true});
+    seenId[id]=1; seenT[T.title.toLowerCase()]=1;
+    log.push(s.id+" · tarea · "+T.title);
+  });
+  if(window.console) console.info("[real v31]",log);
 }
 
 var DB=null, REV=0, saveTimer=null, storageErr=false;
