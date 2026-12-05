@@ -3298,7 +3298,7 @@ var NEEDS_BILLING=[];
    el día cero del arranque. El Excel dejó "Tarifa desde" en blanco; antes de
    esa fecha el MRR queda en null en lugar de inventar historia.
    =========================================================================== */
-var REAL_V=31;
+var REAL_V=32;
 var REAL_FEE_FROM="2026-10-01";
 var REAL_CLIENTS={
   incomelec:   {billing:"recurrente", fee:1500000, payDay:15, adoption:80},
@@ -3438,6 +3438,7 @@ function applyReal(p){
   if((p.realData||0)<29) realStep(p,29,applyReal29);
   if((p.realData||0)<30) realStep(p,30,applyReal30);
   if((p.realData||0)<31) realStep(p,31,applyReal31);
+  if((p.realData||0)<32) realStep(p,32,applyReal32);
   p.realData=REAL_V;
   return true;
 }
@@ -4545,6 +4546,109 @@ function applyReal31(p){
     log.push(s.id+" · tarea · "+T.title);
   });
   if(window.console) console.info("[real v31]",log);
+}
+
+/* REAL v32 · sync Notion "Bitácora" (4-dic-2026, corrida de cierre 18:30 Bogotá)
+   - INCOMELEC · ciclo 2026-12: INF-18 Tesorería diaria del 1 al 4-dic y semanales INF-19 Cartera,
+     INF-20 Facturación e INF-21 Soporte de la semana del vie 4-dic, entregados a tiempo
+     (Bitácora N.º 335, 336, 338 y 339; confirmado por Miguel el 4-dic 10:20 p. m.). Hora de los
+     semanales no registrada: se usa la hora límite (2:00 p. m.); diarios a mediodía.
+   - INCOMELEC · SOP-04 resuelto (Bitácora N.º 109; confirmado el 4-dic 10:20 p. m.; la fecha real
+     de resolución no está registrada, se usa la de la confirmación).
+   - Tareas hechas (confirmado por Miguel el 4-dic 10:20 p. m.): Andina N.º 256; Sign Supply
+     N.º 247, 304, 305 y 156; Shalom N.º 158.
+   - Andina · "Pruebas de automatización" (N.º 269): vence lun 7-dic (antes 1-dic). Solo se cambia
+     si la fecha sigue siendo la original 2026-12-01.
+   - 13 tareas nuevas dictadas por Miguel el 4-dic (N.º 341-353). P1→Urgente(0), P2→Alta(1),
+     P3→Media(2). N.º 341 es interna de Lidato (sin cliente).
+   - No se aplica: INCOMELEC "Informe Semanal de Proyectos" (sin INF-id utilizable), GYM Shop
+     diciembre (0 de 24, nada que marcar), filas OPS-ESC de agentes.
+   Aditiva e idempotente: solo marca lo que falta; no desmarca, no borra, no duplica tareas
+   (por id ni por título). Corre una sola vez (p.realData < 32). */
+var R32_K="2026-12", R32_WEEK_DUE="2026-12-04", R32_DAYS=["2026-12-01","2026-12-02","2026-12-03","2026-12-04"],
+    R32_WEEK_AT=Date.UTC(2026,11,4,19,0,0), R32_CONF_AT=Date.UTC(2026,11,5,3,20,0),
+    R32_NEW_AT=Date.UTC(2026,11,5,3,32,51), R32_WEEKLY=["INF-19","INF-20","INF-21"];
+var R32_DONE_IDS=["t_bit256","t_gem_GEMINI-20261127-1658-07","t_gem_GEMINI-20261202-1645-02","t_gem_GEMINI-20261202-1645-03"],
+    R32_DONE_TITLES=[["shalom","pruebas de informes"],["sign_supply","dejar plantilla lista del crm noviembre y diciembre"]];
+var R32_TASKS=[
+  {x:"bit341",cid:"",re:null,title:"Programar la automatización de los informes de Andina y GYM Shop",pri:1,due:"2026-12-11",notes:"Interna Lidato. Semana del 7 al 11-dic: informes de Andina y programación para que los de Andina y GYM Shop se generen solos (Miguel, 4-dic 10:20 p. m.). Cierre tomado como vie 11: confirmar. [Notion Bitácora N.º 341]"},
+  {x:"bit342",cid:"incomelec",re:/^i[nm]comelec/i,title:"Entregar los agentes de don José (INCOMELEC)",pri:1,due:"2026-12-11",notes:"A más tardar el vie 11-dic (dictado por Miguel el 4-dic 10:32 p. m.). Falta: horas estimadas. [Notion Bitácora N.º 342]"},
+  {x:"bit343",cid:"incomelec",re:/^i[nm]comelec/i,title:"Entregar el agente de contabilidad (INCOMELEC)",pri:1,due:"2026-12-11",notes:"A más tardar el vie 11-dic (dictado por Miguel el 4-dic 10:32 p. m.). Falta: horas estimadas. [Notion Bitácora N.º 343]"},
+  {x:"bit344",cid:"incomelec",re:/^i[nm]comelec/i,title:"Agente del informe de proyectos (INCOMELEC)",pri:0,due:"2026-12-08",notes:"Entrega el martes antes de las 10:00 a. m.; meta interna 8:00 a. m. (dictado por Miguel el 4-dic 10:32 p. m.). El mar 8-dic es festivo: confirmar si es ese día o el mié 9. [Notion Bitácora N.º 344]"},
+  {x:"bit345",cid:"incomelec",re:/^i[nm]comelec/i,title:"Entregar el informe de planeación estratégica (INCOMELEC)",pri:1,due:"",notes:"Dictado por Miguel el 4-dic 10:32 p. m. Falta: fecha de entrega. [Notion Bitácora N.º 345]"},
+  {x:"bit346",cid:"incomelec",re:/^i[nm]comelec/i,title:"Reunión con don José: qué se hace con Notion en 2027 (INCOMELEC)",pri:2,due:"",notes:"Preguntarle a don José qué se hará con Notion en 2027; puede tratarse en la reunión del sáb 5-dic 8:30 a. m. (dictado por Miguel el 4-dic 10:32 p. m.). [Notion Bitácora N.º 346]"},
+  {x:"bit347",cid:"andina",re:/andina/i,title:"Nuevo espacio de Notion de Andina",pri:1,due:"2026-12-22",notes:"Empezar ya; terminar el 22-dic (dictado por Miguel el 4-dic 10:32 p. m.). Falta: horas estimadas. [Notion Bitácora N.º 347]"},
+  {x:"bit348",cid:"andina",re:/andina/i,title:"Nuevos portales de Andina 2027",pri:1,due:"2026-12-22",notes:"Todos los portales nuevos de 2027 listos el 22-dic (dictado por Miguel el 4-dic 10:32 p. m.). Falta: cuántos portales y horas. [Notion Bitácora N.º 348]"},
+  {x:"bit349",cid:"gymshop",re:/gym/i,title:"Agentes para la doctora Gina (GYM Shop)",pri:2,due:"",notes:"Dictado por Miguel el 4-dic 10:32 p. m. Falta: fecha y alcance. [Notion Bitácora N.º 349]"},
+  {x:"bit350",cid:"shalom",re:/shalom/i,title:"Entregar los nuevos informes de Shalom",pri:1,due:"2026-12-11",notes:"Entrega el vie 11-dic (dictado por Miguel el 4-dic 10:32 p. m.). Falta: cuántos informes. [Notion Bitácora N.º 350]"},
+  {x:"bit351",cid:"sign_supply",re:/sign/i,title:"Hacer los informes de Sign Supply que pidió Nayibe",pri:0,due:"2026-12-07",notes:"Entrega el lun 7-dic (dictado por Miguel el 4-dic 10:32 p. m.). Falta: cuántos informes y a qué hora. [Notion Bitácora N.º 351]"},
+  {x:"bit352",cid:"sign_supply",re:/sign/i,title:"Enviar a Nayibe el acta de entrega de los espacios de trabajo para firma (Sign Supply)",pri:1,due:"",notes:"Administrativo, bloquea el pago: acta igual a la de Talento Humano, para firma y pago (dictado por Miguel el 4-dic 10:32 p. m.). Falta: fecha. [Notion Bitácora N.º 352]"},
+  {x:"bit353",cid:"sign_supply",re:/sign/i,title:"Cambio de Talento Humano (Sign Supply)",pri:1,due:"2026-12-07",notes:"Para el lun 7-dic (dictado por Miguel el 4-dic 10:32 p. m.). Falta: alcance y horas. [Notion Bitácora N.º 353]"}
+];
+function applyReal32(p){
+  p.cycles=p.cycles||{}; p.ev=p.ev||{}; p.tickets=p.tickets||[]; p.tasks=p.tasks||[]; var log=[];
+  function cl(id,re){ return (p.clients||[]).filter(function(x){return x&&x.id===id;})[0]||(re?(p.clients||[]).filter(function(x){return x&&re.test(x.name||"");})[0]:null); }
+  var hol=(p.settings&&p.settings.holidays)? holidaysCO(2026) : {};
+  /* 1 · INCOMELEC: entregas de diciembre a tiempo */
+  var c=cl("incomelec",/^i[nm]comelec/i);
+  if(c&&Array.isArray(c.reportItems)){
+    var C=p.cycles[R32_K]=p.cycles[R32_K]||{}, W=weeksInMonth(R32_K);
+    c.reportItems.forEach(function(it){
+      if(!it||!it.id||(it.until&&R32_K>it.until)) return;
+      var key="ri_"+it.id, id=c.id+"|"+key, q=it.qty||1, u;
+      if(it.id==="INF-18"&&it.cadence==="daily"){
+        var sd=C[id]||{priority:null,notes:"",hrs:0,d:{}}; sd.d=sd.d||{};
+        R32_DAYS.forEach(function(ds){
+          var w=parseISO(ds).getDay(); if(w===0||w===6||hol[ds]) return;
+          if(!sd.d[ds]){ sd.d[ds]=true; log.push(c.id+" · INF-18 · "+ds); }
+          for(u=1;u<=q;u++){ var r1="d|"+c.id+"|"+key+"|"+ds+"|"+u; if(!p.ev[r1]) p.ev[r1]={t:Math.min(r7noon(ds),Date.now()),late:false}; }
+        });
+        C[id]=sd;
+      } else if(R32_WEEKLY.indexOf(it.id)>=0&&it.cadence==="weekly"){
+        var wi=-1, i; for(i=0;i<W;i++){ if(weekDue(R32_K,i+1,it.dow==null?5:it.dow)===R32_WEEK_DUE){ wi=i; break; } }
+        if(wi<0) return;
+        var st=C[id]||{priority:null,notes:"",hrs:0,slots:[]}; st.slots=st.slots||[];
+        while(st.slots.length<W) st.slots.push(0);
+        if((st.slots[wi]||0)<q){ st.slots[wi]=q; log.push(c.id+" · "+it.id+" · semana "+(wi+1)); }
+        for(u=1;u<=q;u++){ var r2="w|"+R32_K+"|"+c.id+"|"+key+"|"+wi+"|"+u; if(!p.ev[r2]) p.ev[r2]={t:Math.min(R32_WEEK_AT,Date.now()),late:false}; }
+        C[id]=st;
+      }
+    });
+  }
+  /* 2 · SOP-04 resuelto */
+  p.tickets.forEach(function(k){
+    if(!k||k.id!=="x_SOP-04"||k.status==="resuelto") return;
+    k.status="resuelto"; k.resolvedAt=Math.min(R32_CONF_AT,Date.now());
+    if(!String(k.resolution||"").trim()) k.resolution="Completado según la Bitácora de Notion (confirmado por Miguel el 4-dic-2026 10:20 p. m.; fecha real de resolución sin dato).";
+    log.push("ticket resuelto · SOP-04");
+  });
+  /* 3 · tareas hechas */
+  p.tasks.forEach(function(t){
+    if(!t||t.status==="done") return;
+    var hit=R32_DONE_IDS.indexOf(t.id)>=0, tl=String(t.title||"").toLowerCase().trim();
+    R32_DONE_TITLES.forEach(function(D){ if(t.cid===D[0]&&tl===D[1]) hit=true; });
+    if(!hit) return;
+    t.status="done"; t.doneAt=Math.min(R32_CONF_AT,Date.now()); log.push((t.cid||"interno")+" · tarea hecha · "+t.title);
+  });
+  /* 4 · Andina: nueva fecha de "Pruebas de automatización" (solo si sigue la original) */
+  p.tasks.forEach(function(t){
+    if(!t||t.id!=="t_bit269"||t.status==="done"||t.due!=="2026-12-01") return;
+    t.due="2026-12-07"; log.push("andina · tarea · nueva fecha · "+t.title);
+  });
+  /* 5 · tareas nuevas (no duplica por id ni por título) */
+  var seenT={}, seenId={};
+  p.tasks.forEach(function(t){ if(!t) return; seenT[String(t.title||"").toLowerCase()]=1; seenId[t.id]=1; });
+  R32_TASKS.forEach(function(T){
+    var cid="";
+    if(T.cid){ var k=cl(T.cid,T.re); if(!k) return; cid=k.id; }
+    var id="t_"+T.x;
+    if(seenId[id]||seenT[T.title.toLowerCase()]) return;
+    p.tasks.push({id:id,createdAt:Math.min(T.x==="bit341"?Date.UTC(2026,11,5,3,22,46):R32_NEW_AT,Date.now()),status:"todo",doneAt:null,hrs:0,
+      cid:cid,pid:null,due:T.due,priority:T.pri,est:0,title:T.title,notes:T.notes,real:true});
+    seenId[id]=1; seenT[T.title.toLowerCase()]=1;
+    log.push((cid||"interno")+" · tarea · "+T.title);
+  });
+  if(window.console) console.info("[real v32]",log);
 }
 
 var DB=null, REV=0, saveTimer=null, storageErr=false;
