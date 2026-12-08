@@ -3298,7 +3298,7 @@ var NEEDS_BILLING=[];
    el día cero del arranque. El Excel dejó "Tarifa desde" en blanco; antes de
    esa fecha el MRR queda en null en lugar de inventar historia.
    =========================================================================== */
-var REAL_V=32;
+var REAL_V=33;
 var REAL_FEE_FROM="2026-10-01";
 var REAL_CLIENTS={
   incomelec:   {billing:"recurrente", fee:1500000, payDay:15, adoption:80},
@@ -3439,6 +3439,7 @@ function applyReal(p){
   if((p.realData||0)<30) realStep(p,30,applyReal30);
   if((p.realData||0)<31) realStep(p,31,applyReal31);
   if((p.realData||0)<32) realStep(p,32,applyReal32);
+  if((p.realData||0)<33) realStep(p,33,applyReal33);
   p.realData=REAL_V;
   return true;
 }
@@ -4649,6 +4650,105 @@ function applyReal32(p){
     log.push((cid||"interno")+" · tarea · "+T.title);
   });
   if(window.console) console.info("[real v32]",log);
+}
+
+/* REAL v33 · sync Notion "Bitácora" (8-dic-2026, corrida de cierre 18:30 Bogotá)
+   - INCOMELEC · INF-22 Informes Mensuales por Área, ciclo 2026-12: 3 de 6 entregados a tiempo
+     (Contabilidad/EEFF, Soporte y Jurídica; Bitácora N.º 400, confirmado por Miguel el 6-dic).
+     Hora real no registrada: se usa la de la confirmación. No se cambia la programación (dom).
+   - Tareas hechas (Bitácora, 6-dic 8:37 p. m.): actas Gemini 21-nov N.º 186, 187, 188, 192, 195,
+     197 y 199; ICA de INCOMELEC N.º 238; informe de planeación estratégica N.º 345.
+   - Nuevas fechas dictadas por Miguel el 6-dic (solo si la fecha sigue siendo la original):
+     PRY-16 → 30-dic-2026 (y su tarea vinculada); PRY-11 → 20-ene-2027; tareas Gemini 21 y 24-nov
+     → 10-dic o 20-ene-2027; N.º 346 → 10-dic.
+   - Tareas nuevas: N.º 401, 402, 403, 406 (Andina), 415 y actas Gemini 5-dic N.º 360-365
+     (la N.º 360 ya llega hecha). P1→Urgente(0), P2→Alta(1), P3→Media(2); N.º 402 sin prioridad → Media.
+   - No se aplica: INF-18 Tesorería (Hecho 5 pero el detalle solo cita 1 a 4-dic), cambio del
+     día de INF-22 (7→9), cierre de la tarea duplicada "Flujo de Caja de Incomelec" (N.º 135),
+     filas MAIL · / OPS-ESC, tareas Gemini que no estaban en la app por responsable ajeno.
+   Aditiva e idempotente: solo marca lo que falta; no desmarca, no borra, no duplica tareas
+   (por id ni por título). Corre una sola vez (p.realData < 33). */
+var R33_K="2026-12", R33_INF22_N=3, R33_INF22_AT=Date.UTC(2026,11,6,22,58,21),
+    R33_DONE_AT=Date.UTC(2026,11,7,1,38,0), R33_NEW_AT=Date.UTC(2026,11,7,1,19,0);
+var R33_DONE_IDS=["t_gem_GEMINI-20261121-01","t_gem_GEMINI-20261121-02","t_gem_GEMINI-20261121-03",
+    "t_gem_GEMINI-20261121-07","t_gem_GEMINI-20261121-10","t_gem_GEMINI-20261121-12",
+    "t_gem_GEMINI-20261121-14","t_bit238","t_bit345"];
+var R33_DUES=[["t_gem_GEMINI-20261121-04","","2026-12-10"],["t_gem_GEMINI-20261121-05","2026-11-25","2026-12-10"],
+    ["t_gem_GEMINI-20261121-06","2026-11-25","2026-12-10"],["t_gem_GEMINI-20261124-01","","2026-12-10"],
+    ["t_gem_GEMINI-20261124-02","","2026-12-10"],["t_gem_GEMINI-20261124-03","","2026-12-10"],
+    ["t_gem_GEMINI-20261124-04","","2026-12-10"],["t_gem_GEMINI-20261121-11","","2027-01-20"],
+    ["t_bit346","","2026-12-10"]];
+var R33_PRJ=[["x_PRY-16","2026-11-30","2026-12-30"],["x_PRY-11","2026-11-30","2027-01-20"]];
+var R33_TASKS=[
+  {x:"bit401",cid:"incomelec",re:/^i[nm]comelec/i,title:"Pedir a INCOMELEC la información de las áreas faltantes para el mensual y el mensual de tareas",pri:0,due:"2026-12-07",at:R33_NEW_AT,done:false,
+   notes:"Dictado por Miguel el 6-dic 8:03 p. m. Bloquea el cierre de los Informes Mensuales por Área de diciembre (van 3 de 6: Contabilidad/EEFF, Soporte y Jurídica), que vencen el mié 9-dic. Cubre el informe mensual de tareas por área. Falta: nombrar las 3 áreas que faltan. [Notion Bitácora N.º 401]"},
+  {x:"bit402",cid:"incomelec",re:/^i[nm]comelec/i,title:"Hablar con don José del Plan Estratégico (INCOMELEC)",pri:2,due:"2026-12-10",at:R33_NEW_AT,done:false,
+   notes:"Reunión jue 10-dic (dictado por Miguel el 6-dic). Temas: Plan Estratégico, qué se hace con Notion en 2027 y herramientas de grabación y transcripción de Microsoft 365. Falta: hora y prioridad (se deja Media). [Notion Bitácora N.º 402]"},
+  {x:"bit403",cid:"incomelec",re:/^i[nm]comelec/i,title:"Enviar mensaje a Sofía (INCOMELEC): indicadores del Plan Estratégico, reporte mensual y tareas de ventas en Notion",pri:1,due:"2026-12-07",at:R33_NEW_AT,done:false,
+   notes:"Dictado por Miguel el 6-dic. Tres temas: 1) indicadores del Plan Estratégico; 2) su reporte mensual; 3) reunión con ventas por las tareas en Notion o si seguirán llevándolas allí. [Notion Bitácora N.º 403]"},
+  {x:"bit406",cid:"andina",re:/andina/i,title:"Radicar a Andina la factura de diciembre antes del cierre contable (vie 18-dic)",pri:1,due:"2026-12-18",at:Date.UTC(2026,11,7,11,49,33),done:false,
+   notes:"Administrativo. Circular de Andina (4-dic): por cierre contable 2026 reciben facturas solo hasta el vie 18-dic; lo posterior se tramita en enero de 2027. Pago especial mar 22-dic. [Notion Bitácora N.º 406]"},
+  {x:"bit415",cid:"incomelec",re:/^i[nm]comelec/i,title:"Radicar a INCOMELEC la factura de diciembre antes del cierre contable (lun 21-dic)",pri:1,due:"2026-12-21",at:Date.UTC(2026,11,8,17,46,45),done:false,
+   notes:"Administrativo. Circular de INCOMELEC (7-dic): reciben facturas electrónicas y documentos soporte solo hasta el lun 21-dic; un correo de radicación por razón social (INCOMELEC S.A.S. e INCOMELEC SERVICE GROUP); adjuntar orden de compra o acta de entrega. [Notion Bitácora N.º 415]"},
+  {x:"gem_GEMINI-20261205-0847-01",cid:"incomelec",re:/^i[nm]comelec/i,title:"Crear formulario para el registro de herramientas y evitar errores de ingreso",pri:2,due:"2026-12-11",at:R33_NEW_AT,done:false,
+   notes:"Acta Gemini 5-dic. Doña Rosa pidió formularios en lugar del llenado tipo Excel porque compras comete errores y daña la estructura. Entrega vie 11-dic. [Notion GEMINI-20261205-0847-01]"},
+  {x:"gem_GEMINI-20261205-0847-02",cid:"incomelec",re:/^i[nm]comelec/i,title:"Implementar agentes de IA para gestión semanal de tareas y extracción desde Notion de Catalina",pri:2,due:"2026-12-08",at:R33_NEW_AT,done:false,
+   notes:"Acta Gemini 5-dic. Catalina pidió sacar sus tareas de Notion a Excel cada semana con agentes de IA; relacionada con el agente del informe de proyectos (N.º 344). [Notion GEMINI-20261205-0847-02]"},
+  {x:"gem_GEMINI-20261205-0847-04",cid:"incomelec",re:/^i[nm]comelec/i,title:"Verificar herramientas de grabación y transcripción de reuniones en Microsoft 365",pri:2,due:"2026-12-10",at:R33_NEW_AT,done:false,
+   notes:"Acta Gemini 5-dic. Para que las actas de INCOMELEC entren al flujo automático; se revisa en la reunión con don José del jue 10-dic. [Notion GEMINI-20261205-0847-04]"},
+  {x:"gem_GEMINI-20261205-0847-05",cid:"incomelec",re:/^i[nm]comelec/i,title:"Auditar procesos de Recursos Humanos para identificar tareas manuales automatizables con IA",pri:2,due:"2027-01-20",at:R33_NEW_AT,done:false,
+   notes:"Acta Gemini 5-dic. Primera área de la auditoría (procedimiento, tareas reales y herramientas); inicio tentativo 10-ene. [Notion GEMINI-20261205-0847-05]"},
+  {x:"gem_GEMINI-20261205-0847-06",cid:"incomelec",re:/^i[nm]comelec/i,title:"Mapear los procesos de cada área para identificar tareas automatizables con agentes de IA",pri:2,due:"2027-01-20",at:R33_NEW_AT,done:false,
+   notes:"Acta Gemini 5-dic. Auditoría y mapeo por área (jurídica, compras, administración, comercial, soporte) tras Talento Humano. [Notion GEMINI-20261205-0847-06]"},
+  {x:"gem_GEMINI-20261205-0847-07",cid:"incomelec",re:/^i[nm]comelec/i,title:"Entregar propuesta con costos por área, tiempos y cronograma de la auditoría de procesos",pri:2,due:"",at:R33_NEW_AT,done:true,
+   notes:"Acta Gemini 5-dic. José Félix pidió presupuesto y cronograma por área (~20 h por área); ejecución tentativa 10-ene a 28-feb. Completada según la Bitácora (fecha real sin dato). [Notion GEMINI-20261205-0847-07]"}
+];
+function applyReal33(p){
+  p.cycles=p.cycles||{}; p.ev=p.ev||{}; p.tasks=p.tasks||[]; p.projects=p.projects||[]; var log=[];
+  function cl(id,re){ return (p.clients||[]).filter(function(x){return x&&x.id===id;})[0]||(re?(p.clients||[]).filter(function(x){return x&&re.test(x.name||"");})[0]:null); }
+  /* 1 · INCOMELEC INF-22, 3 de 6 en diciembre */
+  var c=cl("incomelec",/^i[nm]comelec/i);
+  if(c&&Array.isArray(c.reportItems)){
+    var C=p.cycles[R33_K]=p.cycles[R33_K]||{}, mo=+R33_K.slice(5,7);
+    c.reportItems.forEach(function(it){
+      if(!it||it.id!=="INF-22"||it.cadence!=="monthly"||(it.months&&it.months.indexOf(mo)<0)||(it.until&&R33_K>it.until)) return;
+      var key="ri_"+it.id, id=c.id+"|"+key, q=it.qty||1, n=Math.min(R33_INF22_N,q);
+      var sm=C[id]||{priority:null,notes:"",hrs:0};
+      if(!sm.due) sm.due=monthDue(R33_K,it.dom||null);
+      var before=+sm.count||0;
+      if(before<n){ sm.count=n; log.push(c.id+" · INF-22 · "+before+"→"+n); }
+      for(var u=1;u<=n;u++){ var r="m|"+R33_K+"|"+c.id+"|"+key+"|"+u; if(!p.ev[r]) p.ev[r]={t:Math.min(R33_INF22_AT,Date.now()),late:false}; }
+      C[id]=sm;
+    });
+  }
+  /* 2 · tareas hechas */
+  p.tasks.forEach(function(t){
+    if(!t||t.status==="done"||R33_DONE_IDS.indexOf(t.id)<0) return;
+    t.status="done"; t.doneAt=Math.min(R33_DONE_AT,Date.now()); log.push((t.cid||"interno")+" · tarea hecha · "+t.title);
+  });
+  /* 3 · nuevas fechas (solo si sigue la original) */
+  p.tasks.forEach(function(t){
+    if(!t||t.status==="done") return;
+    R33_DUES.forEach(function(D){ if(t.id===D[0]&&String(t.due||"")===D[1]){ t.due=D[2]; log.push("tarea · nueva fecha "+D[2]+" · "+t.title); } });
+    if(t.pid==="x_PRY-16"&&t.due==="2026-11-30"){ t.due="2026-12-30"; log.push("tarea · nueva fecha 2026-12-30 · "+t.title); }
+  });
+  p.projects.forEach(function(pr){
+    if(!pr||pr.status==="cerrado") return;
+    R33_PRJ.forEach(function(D){ if(pr.id===D[0]&&String(pr.due||"")===D[1]){ pr.due=D[2]; log.push("proyecto · nueva fecha "+D[2]+" · "+pr.name); } });
+  });
+  /* 4 · tareas nuevas (no duplica por id ni por título) */
+  var seenT={}, seenId={};
+  p.tasks.forEach(function(t){ if(!t) return; seenT[String(t.title||"").toLowerCase()]=1; seenId[t.id]=1; });
+  R33_TASKS.forEach(function(T){
+    var k=cl(T.cid,T.re); if(!k) return;
+    var id="t_"+T.x;
+    if(seenId[id]||seenT[T.title.toLowerCase()]) return;
+    p.tasks.push({id:id,createdAt:Math.min(T.at,Date.now()),status:T.done?"done":"todo",doneAt:T.done?Math.min(R33_DONE_AT,Date.now()):null,hrs:0,
+      cid:k.id,pid:null,due:T.due,priority:T.pri,est:0,title:T.title,notes:T.notes,real:true});
+    seenId[id]=1; seenT[T.title.toLowerCase()]=1;
+    log.push(k.id+" · tarea"+(T.done?" (hecha)":"")+" · "+T.title);
+  });
+  if(window.console) console.info("[real v33]",log);
 }
 
 var DB=null, REV=0, saveTimer=null, storageErr=false;
