@@ -3298,7 +3298,7 @@ var NEEDS_BILLING=[];
    el día cero del arranque. El Excel dejó "Tarifa desde" en blanco; antes de
    esa fecha el MRR queda en null en lugar de inventar historia.
    =========================================================================== */
-var REAL_V=33;
+var REAL_V=34;
 var REAL_FEE_FROM="2026-10-01";
 var REAL_CLIENTS={
   incomelec:   {billing:"recurrente", fee:1500000, payDay:15, adoption:80},
@@ -3440,6 +3440,7 @@ function applyReal(p){
   if((p.realData||0)<31) realStep(p,31,applyReal31);
   if((p.realData||0)<32) realStep(p,32,applyReal32);
   if((p.realData||0)<33) realStep(p,33,applyReal33);
+  if((p.realData||0)<34) realStep(p,34,applyReal34);
   p.realData=REAL_V;
   return true;
 }
@@ -4749,6 +4750,56 @@ function applyReal33(p){
     log.push(k.id+" · tarea"+(T.done?" (hecha)":"")+" · "+T.title);
   });
   if(window.console) console.info("[real v33]",log);
+}
+
+/* ===========================================================================
+   REAL v34 · Notion "Bitácora" (sync 9-dic-2026 18:30, cierre del día)
+   - INCOMELEC INF-18 Informe Diario de Tesorería: 7-dic y 9-dic entregados a tiempo
+     (filas "Corrida del agente" N.º 409 y 422, Completado 8:45 y 8:17 a. m.; Hecho 6 de 21;
+     el 8-dic es festivo).
+   - Andina: tarea nueva del acta Gemini 9-dic con responsable LIDATO (N.º 427).
+   - No se aplica: tareas Gemini 9-dic N.º 428-431 (responsable "El grupo · por asignar"),
+     filas OPS-ESC, Resumen general y Corte de triaje.
+   Aditiva e idempotente: solo marca lo que falta; no desmarca, no borra, no duplica tareas
+   (por id ni por título). Corre una sola vez (p.realData < 34). */
+var R34_K="2026-12", R34_DAYS=[["2026-12-07",Date.UTC(2026,11,7,13,45,27)],["2026-12-09",Date.UTC(2026,11,9,13,17,47)]];
+var R34_TASKS=[
+  {x:"gem_GEMINI-20261209-1418-01",cid:"andina",re:/andina/i,title:"Solicitar a Laura Catalina el detalle de aportes ARL y saldo actual",pri:2,due:"",at:Date.UTC(2026,11,9,23,15,2),done:false,
+   notes:"Acta Gemini 9-dic (reunión Andina). Los informes de ARL no muestran qué aportes se usaron ni el saldo; aclarar el saldo negativo reportado (13.313 horas). La solicitud pedía respuesta en 3 días. Falta: fecha. [Notion GEMINI-20261209-1418-01 · N.º 427]"}
+];
+function applyReal34(p){
+  p.cycles=p.cycles||{}; p.ev=p.ev||{}; p.tasks=p.tasks||[]; var log=[];
+  function cl(id,re){ return (p.clients||[]).filter(function(x){return x&&x.id===id;})[0]||(re?(p.clients||[]).filter(function(x){return x&&re.test(x.name||"");})[0]:null); }
+  var hol=(p.settings&&p.settings.holidays)? holidaysCO(2026) : {};
+  /* 1 · INCOMELEC INF-18 diario: 7 y 9-dic a tiempo */
+  var c=cl("incomelec",/^i[nm]comelec/i);
+  if(c&&Array.isArray(c.reportItems)){
+    var C=p.cycles[R34_K]=p.cycles[R34_K]||{};
+    c.reportItems.forEach(function(it){
+      if(!it||it.id!=="INF-18"||it.cadence!=="daily"||(it.until&&R34_K>it.until)) return;
+      var key="ri_"+it.id, id=c.id+"|"+key, q=it.qty||1, u;
+      var sd=C[id]||{priority:null,notes:"",hrs:0,d:{}}; sd.d=sd.d||{};
+      R34_DAYS.forEach(function(D){
+        var ds=D[0], w=parseISO(ds).getDay(); if(w===0||w===6||hol[ds]) return;
+        if(!sd.d[ds]){ sd.d[ds]=true; log.push(c.id+" · INF-18 · "+ds); }
+        for(u=1;u<=q;u++){ var r1="d|"+c.id+"|"+key+"|"+ds+"|"+u; if(!p.ev[r1]) p.ev[r1]={t:Math.min(D[1],Date.now()),late:false}; }
+      });
+      C[id]=sd;
+    });
+  }
+  /* 2 · tareas nuevas (no duplica por id ni por título) */
+  var seenT={}, seenId={};
+  p.tasks.forEach(function(t){ if(!t) return; seenT[String(t.title||"").toLowerCase()]=1; seenId[t.id]=1; });
+  R34_TASKS.forEach(function(T){
+    var k=cl(T.cid,T.re); if(!k) return;
+    var id="t_"+T.x;
+    if(seenId[id]||seenT[T.title.toLowerCase()]) return;
+    p.tasks.push({id:id,createdAt:Math.min(T.at,Date.now()),status:"todo",doneAt:null,hrs:0,
+      cid:k.id,pid:null,due:T.due,priority:T.pri,est:0,title:T.title,notes:T.notes,real:true});
+    seenId[id]=1; seenT[T.title.toLowerCase()]=1;
+    log.push(k.id+" · tarea · "+T.title);
+  });
+  if(window.console) console.info("[real v34]",log);
 }
 
 var DB=null, REV=0, saveTimer=null, storageErr=false;
