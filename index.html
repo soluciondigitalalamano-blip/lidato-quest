@@ -3298,7 +3298,7 @@ var NEEDS_BILLING=[];
    el día cero del arranque. El Excel dejó "Tarifa desde" en blanco; antes de
    esa fecha el MRR queda en null en lugar de inventar historia.
    =========================================================================== */
-var REAL_V=34;
+var REAL_V=35;
 var REAL_FEE_FROM="2026-10-01";
 var REAL_CLIENTS={
   incomelec:   {billing:"recurrente", fee:1500000, payDay:15, adoption:80},
@@ -3441,6 +3441,7 @@ function applyReal(p){
   if((p.realData||0)<32) realStep(p,32,applyReal32);
   if((p.realData||0)<33) realStep(p,33,applyReal33);
   if((p.realData||0)<34) realStep(p,34,applyReal34);
+  if((p.realData||0)<35) realStep(p,35,applyReal35);
   p.realData=REAL_V;
   return true;
 }
@@ -4800,6 +4801,34 @@ function applyReal34(p){
     log.push(k.id+" · tarea · "+T.title);
   });
   if(window.console) console.info("[real v34]",log);
+}
+
+/* ===========================================================================
+   REAL v35 · Notion "Bitácora" (sync 10-dic-2026 18:30, cierre del día)
+   - INCOMELEC INF-18 Informe Diario de Tesorería: 10-dic entregado a tiempo
+     (fila "Corrida del agente" N.º 434, Completado 7:41 a. m.; Entrega del ciclo N.º 335 Hecho 7 de 21).
+   - No se aplica: Resumen general, Corte de triaje.
+   Aditiva e idempotente: solo marca lo que falta; no desmarca ni borra. Corre una sola vez (p.realData < 35). */
+var R35_K="2026-12", R35_DAYS=[["2026-12-10",Date.UTC(2026,11,10,12,41,57)]];
+function applyReal35(p){
+  p.cycles=p.cycles||{}; p.ev=p.ev||{}; var log=[];
+  function cl(id,re){ return (p.clients||[]).filter(function(x){return x&&x.id===id;})[0]||(re?(p.clients||[]).filter(function(x){return x&&re.test(x.name||"");})[0]:null); }
+  var hol=(p.settings&&p.settings.holidays)? holidaysCO(2026) : {};
+  var c=cl("incomelec",/^i[nm]comelec/i);
+  if(!c||!Array.isArray(c.reportItems)) return;
+  var C=p.cycles[R35_K]=p.cycles[R35_K]||{};
+  c.reportItems.forEach(function(it){
+    if(!it||it.id!=="INF-18"||it.cadence!=="daily"||(it.until&&R35_K>it.until)) return;
+    var key="ri_"+it.id, id=c.id+"|"+key, q=it.qty||1, u;
+    var sd=C[id]||{priority:null,notes:"",hrs:0,d:{}}; sd.d=sd.d||{};
+    R35_DAYS.forEach(function(D){
+      var ds=D[0], w=parseISO(ds).getDay(); if(w===0||w===6||hol[ds]) return;
+      if(!sd.d[ds]){ sd.d[ds]=true; log.push(c.id+" · INF-18 · "+ds); }
+      for(u=1;u<=q;u++){ var r1="d|"+c.id+"|"+key+"|"+ds+"|"+u; if(!p.ev[r1]) p.ev[r1]={t:Math.min(D[1],Date.now()),late:false}; }
+    });
+    C[id]=sd;
+  });
+  if(window.console) console.info("[real v35]",log);
 }
 
 var DB=null, REV=0, saveTimer=null, storageErr=false;
