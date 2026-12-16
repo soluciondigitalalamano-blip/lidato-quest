@@ -3298,7 +3298,7 @@ var NEEDS_BILLING=[];
    el día cero del arranque. El Excel dejó "Tarifa desde" en blanco; antes de
    esa fecha el MRR queda en null en lugar de inventar historia.
    =========================================================================== */
-var REAL_V=38;
+var REAL_V=39;
 var REAL_FEE_FROM="2026-10-01";
 var REAL_CLIENTS={
   incomelec:   {billing:"recurrente", fee:1500000, payDay:15, adoption:80},
@@ -3445,6 +3445,7 @@ function applyReal(p){
   if((p.realData||0)<36) realStep(p,36,applyReal36);
   if((p.realData||0)<37) realStep(p,37,applyReal37);
   if((p.realData||0)<38) realStep(p,38,applyReal38);
+  if((p.realData||0)<39) realStep(p,39,applyReal39);
   p.realData=REAL_V;
   return true;
 }
@@ -4945,6 +4946,62 @@ function applyReal38(p){
     C[id]=sd;
   });
   if(window.console) console.info("[real v38]",log);
+}
+/* ===========================================================================
+   REAL v39 · Notion "Bitácora" (sync 16-dic-2026 18:30, cierre del día)
+   - INCOMELEC INF-18 Tesorería: 16-dic a tiempo (corrida N.º 472, 08:20–08:26 Bogotá;
+     Entrega del ciclo N.º 335 Hecho 11 de 21).
+   - Andina · 4 tareas del acta Gemini del 16-dic 1:41 p. m. con responsable Lidato
+     (N.º 487, 488, 489, 490). No se aplican: las de responsable "por asignar", "Todos (equipo)"
+     o solo del cliente (N.º 477-485, 491) ni la N.º 486 (vía Teams vs Meet sin confirmar).
+   - No se aplica: Resumen general, Corte de triaje, Corrida del agente.
+   Aditiva e idempotente: solo marca lo que falta; no desmarca, no borra, no duplica tareas
+   (por id ni por título). Corre una sola vez (p.realData < 39). */
+var R39_K="2026-12", R39_DAYS=[["2026-12-16",Date.UTC(2026,11,16,13,26,0)]],
+    R39_TASK_AT=Date.UTC(2026,11,16,23,5,51);
+var R39_TASKS=[
+  {x:"gem_GEMINI-20261216-1341-11",cid:"andina",re:/andina/i,title:"Configurar la edición en línea del plan de trabajo en la plataforma",pri:2,due:"",
+   notes:"Acta Gemini 16-dic (Andina). Actualizar actividades y horas ejecutadas en tiempo real, visible para el cliente; los datos generales de las empresas quedan en Notion como respaldo. [Notion GEMINI-20261216-1341-11]"},
+  {x:"gem_GEMINI-20261216-1341-12",cid:"andina",re:/andina/i,title:"Cargar los planes de trabajo iniciales en la plataforma al recibirlos",pri:2,due:"",
+   notes:"Acta Gemini 16-dic (Andina). Depende de que Andina envíe los planes en PDF o Excel; carga masiva para iniciar el seguimiento en enero. [Notion GEMINI-20261216-1341-12]"},
+  {x:"gem_GEMINI-20261216-1341-13",cid:"andina",re:/andina/i,title:"Definir con Juan el módulo de evaluación de proveedores con calificación de 1 a 5",pri:2,due:"2027-02-28",
+   notes:"Acta Gemini 16-dic (Andina). Calificar contenido, respuesta inmediata y entregable, con consolidado general, más datos de contacto de los proveedores asignados por la ARL. Vence = fin de febrero. [Notion GEMINI-20261216-1341-13]"},
+  {x:"gem_GEMINI-20261216-1341-14",cid:"andina",re:/andina/i,title:"Programar las automatizaciones y el informe de gestión para las 62 empresas",pri:2,due:"2026-12-23",
+   notes:"Acta Gemini 16-dic (Andina, con Juan). Ventana acordada 16 al 23-dic; incluye alertas de reuniones, hoja de vida del cliente traída de Notion y métricas de ejecución. Herramientas operativas a finales de febrero. [Notion GEMINI-20261216-1341-14]"}
+];
+function applyReal39(p){
+  p.cycles=p.cycles||{}; p.ev=p.ev||{}; p.tasks=p.tasks||[]; var log=[];
+  function cl(id,re){ return (p.clients||[]).filter(function(x){return x&&x.id===id;})[0]||(re?(p.clients||[]).filter(function(x){return x&&re.test(x.name||"");})[0]:null); }
+  var hol=(p.settings&&p.settings.holidays)? holidaysCO(2026) : {};
+  /* 1 · INCOMELEC INF-18 diario: 16-dic a tiempo */
+  var c=cl("incomelec",/^i[nm]comelec/i);
+  if(c&&Array.isArray(c.reportItems)){
+    var C=p.cycles[R39_K]=p.cycles[R39_K]||{};
+    c.reportItems.forEach(function(it){
+      if(!it||it.id!=="INF-18"||it.cadence!=="daily"||(it.until&&R39_K>it.until)) return;
+      var key="ri_"+it.id, id=c.id+"|"+key, q=it.qty||1, u;
+      var sd=C[id]||{priority:null,notes:"",hrs:0,d:{}}; sd.d=sd.d||{};
+      R39_DAYS.forEach(function(D){
+        var ds=D[0], w=parseISO(ds).getDay(); if(w===0||w===6||hol[ds]) return;
+        if(!sd.d[ds]){ sd.d[ds]=true; log.push(c.id+" · INF-18 · "+ds); }
+        for(u=1;u<=q;u++){ var r1="d|"+c.id+"|"+key+"|"+ds+"|"+u; if(!p.ev[r1]) p.ev[r1]={t:Math.min(D[1],Date.now()),late:false}; }
+      });
+      C[id]=sd;
+    });
+  }
+  /* 2 · tareas nuevas (no duplica por id ni por título) */
+  var seenT={}, seenId={};
+  p.tasks.forEach(function(t){ if(!t) return; seenT[String(t.title||"").toLowerCase()]=1; seenId[t.id]=1; });
+  R39_TASKS.forEach(function(T){
+    var k=cl(T.cid,T.re); if(!k) return;
+    var id="t_"+T.x;
+    if(seenId[id]||seenT[T.title.toLowerCase()]) return;
+    p.tasks.push({id:id,createdAt:Math.min(R39_TASK_AT,Date.now()),status:"todo",doneAt:null,hrs:0,
+      cid:k.id,pid:null,due:T.due,priority:T.pri,est:0,title:T.title,notes:T.notes,real:true});
+    seenId[id]=1; seenT[T.title.toLowerCase()]=1;
+    log.push(k.id+" · tarea · "+T.title);
+  });
+  if(window.console) console.info("[real v39]",log);
 }
 
 var DB=null, REV=0, saveTimer=null, storageErr=false;
