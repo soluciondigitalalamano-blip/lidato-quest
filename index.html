@@ -3298,7 +3298,7 @@ var NEEDS_BILLING=[];
    el día cero del arranque. El Excel dejó "Tarifa desde" en blanco; antes de
    esa fecha el MRR queda en null en lugar de inventar historia.
    =========================================================================== */
-var REAL_V=39;
+var REAL_V=40;
 var REAL_FEE_FROM="2026-10-01";
 var REAL_CLIENTS={
   incomelec:   {billing:"recurrente", fee:1500000, payDay:15, adoption:80},
@@ -3446,6 +3446,7 @@ function applyReal(p){
   if((p.realData||0)<37) realStep(p,37,applyReal37);
   if((p.realData||0)<38) realStep(p,38,applyReal38);
   if((p.realData||0)<39) realStep(p,39,applyReal39);
+  if((p.realData||0)<40) realStep(p,40,applyReal40);
   p.realData=REAL_V;
   return true;
 }
@@ -5004,6 +5005,34 @@ function applyReal39(p){
   if(window.console) console.info("[real v39]",log);
 }
 
+/* ===========================================================================
+   REAL v40 · Notion "Bitácora" (sync 17-dic-2026 18:30, cierre del día)
+   - INCOMELEC INF-18 Tesorería: 17-dic a tiempo (corrida N.º 496, 08:49–08:58 Bogotá;
+     Entrega del ciclo N.º 335 Hecho 12 de 21).
+   - No se aplica: Resumen general, Corte de triaje, Corrida del agente, MAIL · Anotador de
+     Notion (N.º 492, sin SOP-ID) ni OPS-ESC-018 (N.º 494).
+   Aditiva e idempotente: solo marca lo que falta; no desmarca ni borra. Corre una sola vez (p.realData < 40). */
+var R40_K="2026-12", R40_DAYS=[["2026-12-17",Date.UTC(2026,11,17,13,58,0)]];
+function applyReal40(p){
+  p.cycles=p.cycles||{}; p.ev=p.ev||{}; var log=[];
+  function cl(id,re){ return (p.clients||[]).filter(function(x){return x&&x.id===id;})[0]||(re?(p.clients||[]).filter(function(x){return x&&re.test(x.name||"");})[0]:null); }
+  var hol=(p.settings&&p.settings.holidays)? holidaysCO(2026) : {};
+  var c=cl("incomelec",/^i[nm]comelec/i);
+  if(!c||!Array.isArray(c.reportItems)) return;
+  var C=p.cycles[R40_K]=p.cycles[R40_K]||{};
+  c.reportItems.forEach(function(it){
+    if(!it||it.id!=="INF-18"||it.cadence!=="daily"||(it.until&&R40_K>it.until)) return;
+    var key="ri_"+it.id, id=c.id+"|"+key, q=it.qty||1, u;
+    var sd=C[id]||{priority:null,notes:"",hrs:0,d:{}}; sd.d=sd.d||{};
+    R40_DAYS.forEach(function(D){
+      var ds=D[0], w=parseISO(ds).getDay(); if(w===0||w===6||hol[ds]) return;
+      if(!sd.d[ds]){ sd.d[ds]=true; log.push(c.id+" · INF-18 · "+ds); }
+      for(u=1;u<=q;u++){ var r1="d|"+c.id+"|"+key+"|"+ds+"|"+u; if(!p.ev[r1]) p.ev[r1]={t:Math.min(D[1],Date.now()),late:false}; }
+    });
+    C[id]=sd;
+  });
+  if(window.console) console.info("[real v40]",log);
+}
 var DB=null, REV=0, saveTimer=null, storageErr=false;
 var BUILTIN={};
 (window.LIDATO_CLIENTS||[]).forEach(function(c){ BUILTIN[c.id]=c; });
