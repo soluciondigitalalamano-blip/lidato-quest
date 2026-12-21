@@ -3298,7 +3298,7 @@ var NEEDS_BILLING=[];
    el día cero del arranque. El Excel dejó "Tarifa desde" en blanco; antes de
    esa fecha el MRR queda en null en lugar de inventar historia.
    =========================================================================== */
-var REAL_V=41;
+var REAL_V=42;
 var REAL_FEE_FROM="2026-10-01";
 var REAL_CLIENTS={
   incomelec:   {billing:"recurrente", fee:1500000, payDay:15, adoption:80},
@@ -3448,6 +3448,7 @@ function applyReal(p){
   if((p.realData||0)<39) realStep(p,39,applyReal39);
   if((p.realData||0)<40) realStep(p,40,applyReal40);
   if((p.realData||0)<41) realStep(p,41,applyReal41);
+  if((p.realData||0)<42) realStep(p,42,applyReal42);
   p.realData=REAL_V;
   return true;
 }
@@ -5081,6 +5082,35 @@ function applyReal41(p){
     }
   });
   if(window.console) console.info("[real v41]",log);
+}
+/* ===========================================================================
+   REAL v42 · Notion "Bitácora" (sync 21-dic-2026 18:30, cierre del día)
+   - INCOMELEC INF-18 Tesorería: 21-dic a tiempo (corrida N.º 520, ~08:33–08:39 Bogotá;
+     Entrega del ciclo N.º 335 Hecho 14 de 21).
+   - No se aplica: Cartera 18-dic (corrida N.º 508 completada a mano el 21-dic, pero N.º 339 sigue
+     Hecho 2 de 4: contradictorio), Resumen general, Corte de triaje, Corrida del agente, tareas
+     "Director ·" y OPS-ESC (N.º 513–515, 519), MAIL · soportes sin SOP-ID (N.º 516, 521, 525).
+   Aditiva e idempotente: solo marca lo que falta; no desmarca ni borra. Corre una sola vez (p.realData < 42). */
+var R42_K="2026-12", R42_DAYS=[["2026-12-21",Date.UTC(2026,11,21,13,39,0)]];
+function applyReal42(p){
+  p.cycles=p.cycles||{}; p.ev=p.ev||{}; var log=[];
+  function cl(id,re){ return (p.clients||[]).filter(function(x){return x&&x.id===id;})[0]||(re?(p.clients||[]).filter(function(x){return x&&re.test(x.name||"");})[0]:null); }
+  var hol=(p.settings&&p.settings.holidays)? holidaysCO(2026) : {};
+  var c=cl("incomelec",/^i[nm]comelec/i);
+  if(!c||!Array.isArray(c.reportItems)) return;
+  var C=p.cycles[R42_K]=p.cycles[R42_K]||{};
+  c.reportItems.forEach(function(it){
+    if(!it||it.id!=="INF-18"||it.cadence!=="daily"||(it.until&&R42_K>it.until)) return;
+    var key="ri_"+it.id, id=c.id+"|"+key, q=it.qty||1, u;
+    var sd=C[id]||{priority:null,notes:"",hrs:0,d:{}}; sd.d=sd.d||{};
+    R42_DAYS.forEach(function(D){
+      var ds=D[0], w=parseISO(ds).getDay(); if(w===0||w===6||hol[ds]) return;
+      if(!sd.d[ds]){ sd.d[ds]=true; log.push(c.id+" · INF-18 · "+ds); }
+      for(u=1;u<=q;u++){ var r1="d|"+c.id+"|"+key+"|"+ds+"|"+u; if(!p.ev[r1]) p.ev[r1]={t:Math.min(D[1],Date.now()),late:false}; }
+    });
+    C[id]=sd;
+  });
+  if(window.console) console.info("[real v42]",log);
 }
 var DB=null, REV=0, saveTimer=null, storageErr=false;
 var BUILTIN={};
